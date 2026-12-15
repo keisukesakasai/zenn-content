@@ -3,7 +3,7 @@ title: "OTel eBPF Profiler をベースにした、Datadog Full-Host Profiler �
 emoji: "🎄"
 type: "tech" # tech: 技術記事 / idea: アイデア
 topics: [Datadog,OpenTelemetry,Observability,eBPF,Xmas]
-published: false
+published: true
 ---
 
 こんにちは 👋 Advent Calendar 2026 の 12/13 担当の逆井（さかさい）です。
@@ -20,7 +20,7 @@ CPU やメモリのリソースコストがどこで発生しているかをコ�
 1. アプリケーションにプロファイラーを入れる方式
 2. ホスト全体に展開する方式（eBPF）
 
-![](/images/2026-advent-calendar-draft/docs-profiler.png =600x)
+![](/images/2026-advent-calendar-datadog-full-host-profiler/docs-profiler.png =600x)
 *ドキュメント上でも方式が 2 つに分かれている（2026/12/15 時点での見え方）*
 
 1 つ目は従来からある方式で、Datadog のトレーサーライブラリ（`dd-trace-go` など）にプロファイラーが内包されていることが多いです。環境変数やコードで有効化すると、アプリケーションのプロセス内からプロファイルが収集されます。2 つ目が今回のメイントピックで、比較的新しい eBPF を活用してプロファイルを収集する方式です。
@@ -52,7 +52,7 @@ https://opentelemetry.io/blog/2026/profiles-alpha/
 
 デプロイすると、すぐにプロファイルが収集され始めて、サンプルの Go アプリのプロファイルも可視化されました。簡単です。
 
-![](/images/2026-advent-calendar-draft/full-host-profile.png =750x)
+![](/images/2026-advent-calendar-datadog-full-host-profiler/full-host-profile.png =750x)
 *Full-Host Profiler で収集した Go アプリ（`app`）の CPU プロファイル*
 
 Go アプリはもちろん、同じノードで動いている `kubelet` や `containerd` のようなシステムコンポーネントまで、プロファイルが見えているのも面白いところです。
@@ -70,7 +70,7 @@ Go アプリはもちろん、同じノードで動いている `kubelet` や `c
 
 Goroutine や Mutex は、Go のランタイムの中の情報なので、外側からスタックを取る eBPF では突っつきにくいと考えられます。実際に画面でも、Goroutines は「GO PROFILER」の下にだけ並んでいました。手厚いです。
 
-![](/images/2026-advent-calendar-draft/go-profiler-types.png =750x)
+![](/images/2026-advent-calendar-datadog-full-host-profiler/go-profiler-types.png =750x)
 *CPU Time の選択肢。Goroutines は Go のプロファイラー側にだけある*
 
 さらに、トレースとの関連付けも違います。Datadog のブログでは、Full-Host Profiler では「どのリクエストがこのサンプルを生んだか」がまだ分からず、リクエスト単位の紐付けは優先度の高い機能と書かれていました[^2]。アプリケーションの文脈、つまりエンドポイントやトレースとの関連付けは、今のところプロファイラーライブラリのほうが得意です。
