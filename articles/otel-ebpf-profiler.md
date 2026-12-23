@@ -1,79 +1,82 @@
 ---
-title: "OpenTelemetry のプロファイルはどう始まり、eBPF Profiler はどこまで来たか（仮）"
-emoji: "🔥"
+title: "OpenTelemetry プロファイルを徒然なるままに振り返る、2026 年"
+emoji: "🎄"
 type: "tech" # tech: 技術記事 / idea: アイデア
 topics: [OpenTelemetry,eBPF,Profiling,Observability,Kubernetes]
-published: false
+published: true
 ---
 
-こんにちは 👋 逆井（さかさい）です。
+Hi 👋 逆井（さかさい）と申します。
 
-## OTel のプロファイルの経緯
-2023 年の KubeCon + CloudNativeCon でログ、トレース、メトリクスの仕様が 1.0 としてリリースされました（[CNCF のブログ](https://www.cncf.io/blog/2023/11/07/opentelemetry-at-kubecon-cloudnativecon-north-america-2023-update/)）。
-<!-- TODO: この辺りのリンクを紐付ける -->
+こちらは OpenTelemetry Advent Calendar 2026 の 12/23 の記事です。
+https://qiita.com/advent-calendar/2026/otel
 
-その後、プロファイルも OTLP の仕様に入りました。OTLP の v1.3.0 でマージされています。
-https://github.com/open-telemetry/opentelemetry-proto/releases/tag/v1.3.0
-<!-- TODO(要確認): 下書きでは「約 1 年後、プロファイラーも OTLP として v1.0 で仕様の安定をしました（ほんとか）」だった。
-     - v1.3.0 でのマージが「安定」なのか、開発段階なのか
-     - 2023 年 11 月から v1.3.0 までの間隔（「約 1 年後」でよいか）
-     - 2026 年 3 月に Public Alpha になったと公式ブログにあるため、「安定」とは食い違う
-     https://opentelemetry.io/blog/2026/profiles-alpha/ -->
+---
 
-当初は pprof との互換性を保つ形で仕様策定が進められていましたが、その後その方針は見直され、変換性を高めた形で仕様が策定されました。このあたりの議論は当時活発で、ROM としてとても興味深かった記憶があります。
-https://github.com/open-telemetry/opentelemetry-proto/issues/567#issuecomment-2286565449
+個人的に 2026 年は OTel プロファイルにいろいろなアップデートがあったと感じる年だったので、徒然なるままに綴っていきます。なお執筆に AI はほぼ使っていません（情報収集にはもちろん使ったけど）。AI が書いた過不足のない文章ではなく、わたしが気になったところを徒然とピックアップしてるので、過不足のある部分は AI で適宜埋めていただけることを期待しています。
 
-## eBPF Profiler
-プロファイラーの実装としては、Elastic が寄贈したプロファイリングエージェントが基となり、eBPF の仕組みを使ったプロファイリングツールとして [opentelemetry-ebpf-profiler](https://github.com/open-telemetry/opentelemetry-ebpf-profiler) の開発が進められました。Splunk は .NET 用のプロファイラーを別に寄贈しています。
-<!-- 下書きでは「Elastic が寄贈したエージェントや、Splunk が寄贈した .NET 用のエージェントが基となり」だった。
-     OTel の発表（https://opentelemetry.io/blog/2024/profiling/）では、Elastic は eBPF エージェント、Splunk は .NET プロファイラーを別々に寄贈とあるため、分けて書いた。要確認 -->
+2023 年の KubeCon + CloudNativeCon でログ、トレース、メトリクス（オブザーバビリティの `3 本柱`ではなく、CNCF TAG Observability の[ホワイトペーパー](https://github.com/cncf/tag-observability/blob/main/whitepaper.md)にならってプライマリーシグナルと呼んでいきたい派）の仕様が[1.0 としてリリース](https://www.cncf.io/blog/2023/11/07/opentelemetry-at-kubecon-cloudnativecon-north-america-2023-update/)されたのは懐かしい記憶です。
 
-執筆現在、このステータスはアルファで、本番利用は非推奨です。Collector のなかに ebpf-profiler が内蔵されており、以下のような YAML 定義で起動できるようです。
+プロファイルの検討はその前から進んでいて 2022 年の KubeCon + CloudNativeCon Europe（バレンシア）で Profiling SIG が立ち上がり、2024 年 3 月に[プロファイルのデータモデルの OTEP がマージ](https://opentelemetry.io/ja/blog/2024/profiling/)されました。2023 年は懐かしく感じるのに、2024 年は不思議とつい最近のことのように感じます。1 年しか変わらないのに。その後、プロファイルのシグナルが OTLP の仕様として `opentelemetry-proto` に[追加（v1.3.0 として）](https://github.com/open-telemetry/opentelemetry-proto/releases/tag/v1.3.0)されました。ただこの時点では変更が続けられていたため `unstable` としてマークされていました。当初は pprof との互換性を保つ形で仕様策定が進められていましたが、その後その方針は見直され、厳密な互換性ではなく変換可能性を目指す形で仕様が策定されました。[このあたりの議論](https://github.com/open-telemetry/opentelemetry-proto/issues/567#issuecomment-2286565449)は当時活発で、ROM としてとても興味深かった記憶があります。そこから 2 年を経て、今年 2026 年の 3 月に[プロファイルのシグナルがアルファになったことが発表](https://opentelemetry.io/ja/blog/2026/profiles-alpha/)されました。
+
+---
+
+仕様はまだ[アルファ](https://opentelemetry.io/ja/docs/concepts/signals/profiles/)ではあるものの安定しつつありますが、実装についてはどうでしょう？
+
+2024 年 3 月の[ブログ](https://opentelemetry.io/ja/blog/2024/profiling/)では、Elastic の eBPF エージェントの寄贈と、Splunk による .NET プロファイラーの寄贈の動きが紹介されていました。このうち Elastic の寄贈は、2024 年 6 月に[正式に受け入れられています](https://opentelemetry.io/ja/blog/2024/elastic-contributes-continuous-profiling-agent/)。公式メンテナーも錚々たる顔ぶれで、Datadog の同僚からもわたしが大ファンである [Felix](https://felixge.de/) さんが名を連ねており胸熱です。
+
+さて、プロファイラーの実装としては、Elastic が寄贈したプロファイリングエージェントが基となり、eBPF の仕組みを使ったプロファイリングツールとして [opentelemetry-ebpf-profiler](https://github.com/open-telemetry/opentelemetry-ebpf-profiler) の開発が進められました。OTel Collector のなかに ebpf-profiler がレシーバー（`profiling`）として内蔵されており、以下のような YAML 定義で起動できます（[local.example.yaml](https://github.com/open-telemetry/opentelemetry-ebpf-profiler/blob/main/cmd/otelcol-ebpf-profiler/local.example.yaml)）。
 
 ```yaml
 receivers:
-  otlp:
-    protocols:
-      grpc:
+  profiling:
+
 exporters:
   otlp:
-    endpoint: 'localhost:4317'
+
 service:
   pipelines:
     profiles:
-      receivers: [otlp]
+      receivers: [profiling]
       exporters: [otlp]
 ```
-<!-- TODO(要確認): この YAML の receivers は `otlp` で、eBPF プロファイラーのレシーバーではない。
-     リポジトリの cmd/otelcol-ebpf-profiler/local.example.yaml などで、正しい定義を確認する。
-     起動コマンドは README に `sudo ./otelcol-ebpf-profiler --feature-gates=+service.profilesSupport --config <yaml>` -->
 
-## Collector での提供のされ方
-ちなみに、ebpf-profiler が内蔵されている Collector のディストリビューションは個別のものが用意されています。全部入りで知られている contrib ディストリビューションには内蔵されていないことに留意が必要です（OBI レシーバーはあります※）。なぜ contrib に ebpf-profiler が入っていないのか、その経緯は不明なので、有識者の方がいれば教えてください。
-<!-- TODO: ※ の注釈（OBI のこと）を書く。contrib の v0.167.0 マニフェストで OBI は確認済み、プロファイラーは無いことも確認済み
-     専用ディストリビューションは opentelemetry-collector-releases の distributions/otelcol-ebpf-profiler（検索結果の要約のみ。manifest は未読） -->
+プロファイルのパイプラインは執筆段階でまだ feature gate の裏にあり、`service.profilesSupport` を有効にして起動します。また eBPF を使う都合上、root 権限（または `CAP_SYS_ADMIN`、`CAP_PERFMON`、`CAP_BPF` などの capability）が必要です。Kubernetes で動かす場合は `hostPID: true` と privileged（または必要な capability の付与）が前提になります。Linux カーネルは 5.10 以上が必要です。ただオーバーヘッドはとても小さく、CPU 1%、メモリ 250MB を上限としてテストされているようです（[README](https://github.com/open-telemetry/opentelemetry-ebpf-profiler)）。ありがたいですね。
 
-ちなみに、みなさん大好き OBI という eBPF 計装ツールは、Collector で使えるようになっています。OBI の仕組みも面白いのですが、やや込み入るので、詳しいところは以下のスライドに任せます。
-<!-- TODO: スライドのリンクを貼る -->
+---
 
-## ベンダーでの活用
-eBPF プロファイラーの本番活用については、複数のベンダーがこれをベースとしたディストリビューションを展開しています。Elastic、Grafana、Datadog など。Datadog での活用については、以下のブログに書きました。
-<!-- TODO: 前回の記事（slug: 2026-advent-calendar-datadog-full-host-profiler）の Zenn URL を貼る -->
-<!-- TODO(要確認): Grafana のディストリビューションの具体名。Elastic は EDOT Collector、Datadog は Full-Host Profiler -->
+ちなみに、ebpf-profiler が内蔵されている OTel Collector のディストリビューション（[otelcol-ebpf-profiler](https://github.com/open-telemetry/opentelemetry-collector-releases/tree/main/distributions/otelcol-ebpf-profiler)）は個別のものが用意されています。中身の manifest を見るにノードエージェントとしてプロファイルを集めることに特化していて、`k8sattributes` や `resourcedetection` などのプロセッサーと、OTLP 系のエクスポーターに絞った構成のようです。
+全部入り（本番利用非推奨）で知られている `contrib` ディストリビューションには内蔵されていないことに留意が必要です（なお、みんな大好き `OBI` レシーバーはあります）。なぜ contrib に `ebpf-profiler` が入っていないのか、その経緯は不明なので、有識者の方がいれば教えてください。
 
-各社のエージェントに eBPF プロファイラーが組み込まれ、OTLP でのプロファイル収集が標準になっていく未来が楽しみです。
+若干余談ですが、[OBI](https://opentelemetry.io/ja/docs/zero-code/obi/) は eBPF を使った計装ツールで、OTel Collector のレシーバーとしてすでに使えるようになっています。OBI の仕組みも面白いのですが、やや込み入るので、詳しいところは[とんぷーさん](https://x.com/ymotongpoo)の Zenn Books に委ねます。
+https://zenn.dev/ymotongpoo/books/go-ebpf-primer/viewer/35-obi
 
-## アプリケーションのプロファイルは？
-ここまで聞いて、アプリケーションのプロファイルはどうなのか、と思った読者の方もいるかもしれません。
-これはホストプロファイル的な位置付けですが、アプリケーションプロファイルはどうなのか。SDK は。まだ仕様も策定されていないのか。
-<!-- TODO(要調査): 下書きに「（Claude 向け、要調査します）」とあった箇所。
-     アプリケーション側（SDK）のプロファイルの仕様・実装の状況。
-     関連: Thread Context の OTEP（opentelemetry-specification#4947）、Process Context の OTEP 4719 -->
+---
 
-<!--
-【記事全体で確認したいこと】
-- 仕様検討の初期（ビジョン、Profiling SIG の立ち上げ時期）。前回記事の「2022 年ごろに SIG が立ち上がり」の裏付けも未確認
-- Elastic 側の出自（Optimyze / Prodfiler → Elastic）
-- 年表の日付（寄贈完了 2024 年 6 月、Collector レシーバーのマージ 2025 年 1 月、Public Alpha 2026 年 3 月）は、検索結果の要約ベース
-- OBI とプロファイラーの連携（opentelemetry-ebpf-instrumentation#1137）の具体的な仕組み
--->
+いろいろ進んでいることがわかりましたが、まだピュアな eBPF プロファイラーを、クリティカルな本番ワークロードで使うことは[推奨されていません](https://opentelemetry.io/ja/blog/2026/profiles-alpha/)。ただ、本番での活用も出始めており、それがベンダーディストリビューションです。複数のベンダーがこれをベースとしたディストリビューションを展開しています。
+
+- Elastic: 寄贈元であり、eBPF Profiler レシーバーを EDOT Collector に統合しています（[Get started with OpenTelemetry profiling](https://www.elastic.co/docs/solutions/observability/infra-and-hosts/get-started-with-otel-profiling)）。
+- Grafana: Grafana Alloy の [`pyroscope.ebpf`](https://grafana.com/docs/alloy/latest/reference/components/pyroscope/pyroscope.ebpf/) が eBPF プロファイラーをベースにしています。また Pyroscope は、OTel の eBPF Profiler から [OTLP でプロファイルを受け取る](https://grafana.com/docs/pyroscope/next/configure-client/opentelemetry/ebpf-profiler/)こともできます。
+- Datadog: [Full-Host Profiler](https://docs.datadoghq.com/profiler/enabling/full_host) を提供しています。
+
+などなど、他にもあるかもですがパッと目についたものだけピックアップしています。なお、Datadog での活用については、以下のブログに書いたので貼っておきます。
+https://zenn.dev/k6s4i53rx/articles/2026-advent-calendar-datadog-full-host-profiler
+
+各社のエージェントに eBPF プロファイラーが組み込まれ、OTLP でのプロファイル収集が標準になっていく未来が楽しみですね！
+
+---
+
+ここまで聞いて、アプリケーション側のプロファイルはどうなのか、と気になった読者の方もいるでしょう。eBPF Profiler はプロセスの外側からホスト全体を見る、ホストプロファイル的な位置付けです。OpenTelemetry の[ドキュメント](https://opentelemetry.io/ja/docs/concepts/signals/profiles/)には、次のように書かれています。
+
+> OpenTelemetry は、コード変更なしにほとんどの言語をプロファイリングできる Linux 向け eBPF ベースのプロファイリングエージェントを提供します。Java の JFR や Go の pprof のような組み込みのランタイムプロファイリングフレームワークに接続する言語固有のプロファイリング統合も、シグナルが成熟するにつれ利用可能になります。
+
+つまり、まずは eBPF で広くカバーし、言語ごとのランタイムのプロファイラーとの統合はこれから、という段階です。たとえば Go であれば pprof が持つ `goroutine` や `mutex` のプロファイルにも対応していくことを期待しています。
+
+## まとめ
+OpenTelemetry のプロファイルについて、2026 年の Public Alpha を軸に、これまでの経緯と eBPF Profiler の現在地を徒然なるままに振り返ってみました。仕様の検討が始まってから約 4 年、Elastic の寄贈、Collector への統合、各社ディストリビューションの登場と、少しずつ着実に歩みが進んできたことを改めて感じます。
+
+まだ Alpha ですが、今後の Beta、そして Stable に向けて、仕様の安定やアプリケーション側との連携などがさらに進んでいくことを一緒に楽しみにしましょう！
+
+明日は [@shioccii](https://x.com/shioccii) さんです！
+
+
