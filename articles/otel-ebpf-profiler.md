@@ -77,7 +77,7 @@ OpenTelemetry のプロファイルについて、2026 年の Public Alpha を�
 
 まだ Alpha ですが、今後の Beta、そして Stable に向けて、仕様の安定やアプリケーション側との連携などがさらに進んでいくことを一緒に楽しみにしましょう！
 
-あとこのブログ執筆のためにドキュメントをさまざま読書してたんですが、OTel のドキュメント大体日本語訳されててスゲェとなりました。[docs-ja](https://github.com/open-telemetry/opentelemetry.io/tree/main/content/ja) な方々本当にありがとうございます！
+あとこのブログ執筆のためにドキュメントをさまざま読書してたんですが、OTel のドキュメント大体日本語訳されててスゲェとなりました。[docs-ja](https://github.com/open-telemetry/opentelemetry.io/tree/main/content/ja) なかたがた本当にありがとうございます！
 
 明日は [@shioccii](https://x.com/shioccii) さんです！
 
